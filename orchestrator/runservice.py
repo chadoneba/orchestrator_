@@ -183,23 +183,23 @@ def api_send_join(session_id):
 @run_bp.route("/api/open-match-editor/<int:session_id>", methods=["POST"])
 def api_open_match_editor(session_id):
     """Запускает внешний сервис анализа/распознавания, возвращает ссылку."""
-    # session = Session.query.get_or_404(session_id)
+    session = Session.query.get_or_404(session_id)
 
-    # source_dir = _ready_folder(session)
-    # config_path = os.path.join(source_dir, "config.json")
+    source_dir = _ready_folder(session)
+    config_path = os.path.join(source_dir, "config.json")
 
-    # if not os.path.exists(config_path):
-    #     return jsonify({"error": "config.json не найден"}), 404
+    if not os.path.exists(config_path):
+        return jsonify({"error": "config.json не найден"}), 404
 
-    # # TODO: уточнить эндпоинт внешнего сервиса анализа
-    # data, err = _call("POST", "/editor", json={"config_path": config_path})
-    # if err:
-    #     return jsonify({"error": err}), 502
+    # TODO: уточнить эндпоинт внешнего сервиса анализа
+    data, err = _call("POST", "/editor", json={"config_path": config_path})
+    if err:
+        return jsonify({"error": err}), 502
 
-    # # TODO: уточнить, в каком поле сервис возвращает ссылку
-    # url = data.get("url") or data.get("editor_url") or data.get("link")
-    # if not url:
-    #     return jsonify({"error": "Сервис не вернул ссылку"}), 502
+    # TODO: уточнить, в каком поле сервис возвращает ссылку
+    url = data.get("url") or data.get("editor_url") or data.get("link")
+    if not url:
+        return jsonify({"error": "Сервис не вернул ссылку"}), 502
 
     return jsonify({"url": ""})
 

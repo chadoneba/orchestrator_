@@ -1228,7 +1228,7 @@ function createMatchConfig() {
 // 50/50: действия с результатом
 // ======================================================================
 function openMatchEditor() {
-    fetch("/api/open-match-editor/" + sessionId, { method: "POST" })
+    fetch("/run/api/open-match-editor/" + sessionId, { method: "POST" })
         .then(function(r) { return r.json(); })
         .then(function(data) {
             if (data.error) { alert("❌ " + data.error); return; }

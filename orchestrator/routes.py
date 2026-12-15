@@ -433,7 +433,8 @@ def edit_session(session_id):
     match_config_exists = False
     match_cut_result = []
     if match_clip is not None:
-        config_path = os.path.join(_full_source_path(session), "config.json")
+        config_path = os.path.join(pm.config_dir, "config.json")
+        
         match_config_exists = os.path.exists(config_path)
         if match_config_exists:
             with open(config_path, encoding="utf-8") as _f:
@@ -575,7 +576,7 @@ def match_video_init(session_id):
         pm = PresentationMatching(session_id=session.id)
         db.session.add(pm)
     pm.presentation_name = presentation_name
-    pm.config_dir = source_dir
+    pm.config_dir = config_dir
     db.session.commit()
 
     # Пишем файл
@@ -636,7 +637,8 @@ def api_save_match(session_id):
         return jsonify({"error": "cut_result должен быть списком"}), 400
 
     source_dir = _full_source_path(session)
-    config_path = os.path.join(source_dir, "config.json")
+    config_dir = os.path.join(source_dir,"match_{}".format(session.external_id))
+    config_path = os.path.join(config_dir, "config.json")
 
     if not os.path.exists(config_path):
         return jsonify({"error": "config.json не найден"}), 404
@@ -657,7 +659,8 @@ def api_clear_match(session_id):
     session = Session.query.get_or_404(session_id)
 
     source_dir = _full_source_path(session)
-    config_path = os.path.join(source_dir, "config.json")
+    config_dir = os.path.join(source_dir,"match_{}".format(session.external_id))
+    config_path = os.path.join(config_dir, "config.json")
 
     if os.path.exists(config_path):
         os.remove(config_path)
