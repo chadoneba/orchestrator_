@@ -14,12 +14,13 @@ def normalize_path(value: str) -> str:
     return re.sub(r"/+", "/", re.sub(r"\\+", "/", value))
 
 def _full_source_path(session: Session) -> str:
-    """Полный путь к папке с исходниками."""
+    """Полный путь к папке records (промежуточные .ts/.mp4)."""
     if session.course and session.course.source_file_path:
+        date_folder = session.date.strftime("%m.%d") if session.date else "unknown"
         return normalize_path(
-            os.path.join(session.course.source_file_path, session.source_file_path or "")
+            os.path.join(session.course.source_file_path, date_folder, "records")
         )
-    return normalize_path(session.source_file_path or "")
+    return ""
 
 def _full_output_path(session: Session, filename: str = None) -> str:
     """Полный путь к выходному файлу."""

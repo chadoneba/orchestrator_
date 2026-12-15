@@ -17,6 +17,11 @@ bp = Blueprint("main", __name__)
 # Дашборд
 # ------------------------------------------------------------------
 
+@bp.route("/debug-routes")
+def debug_routes():
+    return "<br>".join(f"{r} -> {r.endpoint}" for r in current_app.url_map.iter_rules())
+
+
 @bp.route("/")
 def dashboard():
     min_date_str = request.args.get("min_date", "").strip()
@@ -555,13 +560,14 @@ def match_video_init(session_id):
         return jsonify({"error": "Нужен ровно один клип с file_path"}), 400
 
     source_dir = _full_source_path(session)
+    config_dir = os.path.join(source_dir,"match_{}".format(session.external_id))
     presentations_dir = os.path.join(source_dir, "presentations")
 
     # Проверяем существование папки presentations
     if not os.path.isdir(presentations_dir):
         return jsonify({"error": "Папка presentations не найдена"}), 400
 
-    config_path = os.path.join(source_dir, "config.json")
+    config_path = os.path.join(config_dir, "config.json")
 
     # Сохраняем в модель (создаём запись, если нет)
     pm = PresentationMatching.query.filter_by(session_id=session.id).first()
@@ -573,7 +579,7 @@ def match_video_init(session_id):
     db.session.commit()
 
     # Пишем файл
-    os.makedirs(source_dir, exist_ok=True)
+    os.makedirs(config_dir, exist_ok=True)
     with open(config_path, "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
 
@@ -591,7 +597,6 @@ FIFTY_FIFTY_INIT_DEFAULTS = {
     "pdf_dpi": 150,
     "tmp_dir": "tmp",
 }
-
 
 def build_match_video_init_config(session, presentation_name):
     """Собирает dict для config.json (инициализация 50/50).
@@ -618,29 +623,6 @@ def build_match_video_init_config(session, presentation_name):
 # ------------------------------------------------------------------
 # Матрчинг
 # ------------------------------------------------------------------
-
-
-@bp.route("/api/list-presentations/<int:session_id>", methods=["GET"])
-def api_list_presentations(session_id):
-    """Список PDF из <source>/presentations (только имена)."""
-    session = Session.query.get_or_404(session_id)
-
-    source_dir = _full_source_path(session)
-    presentations_dir = os.path.join(source_dir, "presentations")
-
-    if not os.path.isdir(presentations_dir):
-        return jsonify({"error": "Папка presentations не найдена"}), 404
-
-    files = []
-    for name in sorted(os.listdir(presentations_dir)):
-        if name.lower().endswith(".pdf"):
-            full = os.path.join(presentations_dir, name)
-            files.append({
-                "name": name,
-                "size": os.path.getsize(full) if os.path.isfile(full) else 0,
-            })
-
-    return jsonify({"files": files, "count": len(files)})
 
 @bp.route("/api/save-match/<int:session_id>", methods=["POST"])
 def api_save_match(session_id):

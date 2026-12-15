@@ -652,7 +652,6 @@ def api_update_statuses():
 @api_bp.route("/concat-jobs/<int:session_id>", methods=["GET"])
 def api_concat_jobs(session_id):
     """Возвращает все ConcatJob для сессии."""
-    Session.query.get_or_404(session_id)
     jobs = ConcatJob.query.filter_by(session_id=session_id).order_by(ConcatJob.id).all()
     return jsonify({
         "jobs": [{
@@ -673,3 +672,27 @@ def api_concat_delete():
     deleted = ConcatJob.query.filter(ConcatJob.id.in_(ids)).delete(synchronize_session=False)
     db.session.commit()
     return jsonify({"deleted": deleted})
+
+@api_bp.route("/list-presentations/<int:session_id>", methods=["GET"])
+def api_list_presentations(session_id):
+    """Список PDF из <source>/presentations (только имена)."""
+    # return jsonify({"deleted": session_id})
+
+    session = Session.query.get_or_404(session_id)
+
+    source_dir = _records_folder(session)
+    presentations_dir = os.path.join(source_dir, "presentations")
+
+    if not os.path.isdir(presentations_dir):
+        return jsonify({"error": "Папка presentations не найдена {}".format(presentations_dir)}), 404
+
+    files = []
+    for name in sorted(os.listdir(presentations_dir)):
+        if name.lower().endswith(".pdf"):
+            full = os.path.join(presentations_dir, name)
+            files.append({
+                "name": name,
+                "size": os.path.getsize(full) if os.path.isfile(full) else 0,
+            })
+
+    return jsonify({"files": files, "count": len(files)})
