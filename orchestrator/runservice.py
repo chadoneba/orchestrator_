@@ -178,3 +178,38 @@ def api_send_join(session_id):
     if err:
         return jsonify({"error": err}), 502
     return jsonify(data)
+
+
+@run_bp.route("/api/open-match-editor/<int:session_id>", methods=["POST"])
+def api_open_match_editor(session_id):
+    """Запускает внешний сервис анализа/распознавания, возвращает ссылку."""
+    # session = Session.query.get_or_404(session_id)
+
+    # source_dir = _ready_folder(session)
+    # config_path = os.path.join(source_dir, "config.json")
+
+    # if not os.path.exists(config_path):
+    #     return jsonify({"error": "config.json не найден"}), 404
+
+    # # TODO: уточнить эндпоинт внешнего сервиса анализа
+    # data, err = _call("POST", "/editor", json={"config_path": config_path})
+    # if err:
+    #     return jsonify({"error": err}), 502
+
+    # # TODO: уточнить, в каком поле сервис возвращает ссылку
+    # url = data.get("url") or data.get("editor_url") or data.get("link")
+    # if not url:
+    #     return jsonify({"error": "Сервис не вернул ссылку"}), 502
+
+    return jsonify({"url": ""})
+
+@run_bp.route("/api/send-match/<int:session_id>", methods=["POST"])
+def api_send_match(session_id):
+    session = Session.query.get_or_404(session_id)
+    payload = build_logo_payload(session)
+    if payload is None:
+        return jsonify({"error": "Нет клипов с file_path"}), 400
+    data, err = _call("POST", "/queue", json=payload)
+    if err:
+        return jsonify({"error": err}), 502
+    return jsonify(data)

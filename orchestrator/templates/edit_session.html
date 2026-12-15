@@ -70,6 +70,9 @@
     <button type="button" class="tab-btn" data-tab="tab-prep">🔧 Подготовка</button>
     <button type="button" class="tab-btn" data-tab="tab-edit">✂️ Монтаж</button>
     <button type="button" class="tab-btn" data-tab="tab-result">🎬 Результат</button>
+    {% if match_clip %}
+        <button type="button" class="tab-btn" data-tab="tab-5050">🎞️ 50/50</button>
+    {% endif %}
 </div>
 
 <!-- ====================================================================== -->
@@ -352,6 +355,110 @@
         </div>
     </div>
 </div>
+
+<!-- ====================================================================== -->
+<!-- ВКЛАДКА: 50/50 (видео + слайд)                                          -->
+<!-- ====================================================================== -->
+{% if match_clip %}
+<div class="tab-panel" id="tab-5050">
+    <div class="block">
+        <div class="block-header"><span>🎞️ 50/50</span></div>
+        <div class="block-body" style="display:flex;flex-direction:column;gap:14px;">
+
+            <!-- ================= РЕЖИМ 1: инициализация ================= -->
+            <div id="match-init-section" style="display:none;">
+                <div style="background:#f8f9fa;padding:10px;border-radius:4px;
+                            display:flex;flex-direction:column;gap:8px;max-width:700px;">
+                    <div>
+                        <label style="font-weight:600;">Начало (из монтажа):</label>
+                        <div class="value">{{ match_clip.start_time or '—' }}</div>
+                    </div>
+                    <div>
+                        <label style="font-weight:600;">Длительность (из монтажа):</label>
+                        <div class="value">{{ match_clip.duration or '—' }}</div>
+                    </div>
+                    <div>
+                        <label style="font-weight:600;">Входной файл (из монтажа):</label>
+                        <code style="word-break:break-all;">{{ source_full }}/{{ match_clip.file_path }}</code>
+                    </div>
+                    <div>
+                        <label style="font-weight:600;">Выходной файл:</label>
+                        <code style="word-break:break-all;">{{ output_full }}</code>
+                    </div>
+                </div>
+
+                <!-- Список презентаций -->
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;">
+                    <button type="button" id="btn-list-presentations" class="btn"
+                            style="background:#555;">📄 Показать презентации</button>
+                    <span id="match-presentation-name" style="font-size:13px;color:#2e7d32;"></span>
+                </div>
+                <div id="presentation-list" style="display:none;max-height:250px;overflow-y:auto;
+                            border:1px solid #e0e0e0;border-radius:6px;padding:10px;
+                            background:#fafafa;margin-top:10px;">
+                    <!-- Заполняется JS -->
+                </div>
+                <div id="match-init-msg" style="font-size:12px;margin-top:8px;"></div>
+
+                <div style="margin-top:12px;display:flex;gap:10px;align-items:center;">
+                    <button type="button" id="btn-match-create" class="btn"
+                            style="background:#2e7d32;" disabled>💾 Сохранить</button>
+                </div>
+            </div>
+
+            <!-- ================= РЕЖИМ 2: результат ================= -->
+            <div id="match-result-section" style="display:none;">
+                <!-- Ожидание обработки -->
+                <div id="match-waiting" style="display:none;display:flex;flex-direction:column;gap:12px;">
+                    <div style="color:#888;">Конфиг создан, ожидает обработки внешним сервисом.</div>
+                    <div>
+                        <button type="button" id="btn-match-editor" class="btn"
+                                style="background:#00695c;">🔍 Открыть в редакторе</button>
+                    </div>
+                </div>
+
+                <!-- Таблица cut_result -->
+                <div id="match-cut-section" style="display:none;">
+                    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                        <span style="font-weight:600;">📋 Слайды (cut_result)</span>
+                        <button type="button" id="btn-match-add-row" class="btn"
+                                style="background:#555;font-size:11px;padding:4px 10px;">+ Добавить строку</button>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                            <thead>
+                                <tr style="background:#f5f5f5;text-align:left;">
+                                    <th style="padding:6px;">Start</th>
+                                    <th style="padding:6px;">Slide</th>
+                                    <th style="padding:6px;">Confidence</th>
+                                    <th style="padding:6px;">Source</th>
+                                    <th style="padding:6px;">End</th>
+                                    <th style="padding:6px;">Small</th>
+                                    <th style="padding:6px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="match-cut-tbody">
+                                <!-- Заполняется JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                    <button type="button" id="btn-match-save" class="btn"
+                            style="background:#2e7d32;">💾 Сохранить</button>
+                    <button type="button" id="btn-match-clear" class="btn"
+                            style="background:#c62828;">🗑 Очистить</button>
+                    <button type="button" id="btn-match-send" class="btn"
+                            style="background:#1565c0;">📤 Отправить в очередь</button>
+                </div>
+                <div id="match-result-msg" style="font-size:12px;margin-top:8px;"></div>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endif %}
 
 </form>
 
@@ -930,6 +1037,305 @@ handleTranscode(sessionId);
 // Автозагрузка при открытии страницы
 loadReadyFiles();
 loadConcatJobs();
+
+// ======================================================================
+// 50/50: данные из сервера
+// ======================================================================
+var matchHasConfig = {{ 'true' if match_config_exists else 'false' }};
+var matchCutResult = {{ match_cut_result|tojson }};
+var matchPresentationName = {{ (match_presentation_name or '')|tojson }};
+
+// ======================================================================
+// 50/50: инициализация вкладки
+// ======================================================================
+function initMatchTab() {
+    var initSection = document.getElementById("match-init-section");
+    var resultSection = document.getElementById("match-result-section");
+    if (!initSection || !resultSection) return;
+
+    if (matchHasConfig) {
+        initSection.style.display = "none";
+        resultSection.style.display = "block";
+        updateMatchResultView();
+    } else {
+        initSection.style.display = "block";
+        resultSection.style.display = "none";
+    }
+}
+
+function updateMatchResultView() {
+    var waiting = document.getElementById("match-waiting");
+    var cutSection = document.getElementById("match-cut-section");
+    if (matchCutResult.length > 0) {
+        waiting.style.display = "none";
+        cutSection.style.display = "block";
+        renderMatchTable();
+    } else {
+        waiting.style.display = "flex";
+        cutSection.style.display = "none";
+    }
+}
+
+// ======================================================================
+// 50/50: таблица cut_result
+// ======================================================================
+function escapeAttr(s) {
+    return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+}
+
+function renderMatchTable() {
+    var tbody = document.getElementById("match-cut-tbody");
+    if (!tbody) return;
+    var html = "";
+    matchCutResult.forEach(function(row, i) {
+        html += '<tr data-index="' + i + '">' +
+            '<td style="padding:4px;"><input type="text" class="match-start" value="' +
+                escapeAttr(row.start) + '" data-index="' + i + '" style="width:100px;"></td>' +
+            '<td style="padding:4px;"><input type="text" class="match-slide" value="' +
+                escapeAttr(row.slide) + '" data-index="' + i + '" style="width:100%;min-width:250px;"></td>' +
+            '<td style="padding:4px;">' + (row.confidence != null ? row.confidence : '') + '</td>' +
+            '<td style="padding:4px;">' + (row.source || '') + '</td>' +
+            '<td style="padding:4px;">' + (row.end || '') + '</td>' +
+            '<td style="padding:4px;">' + (row.small ? 'да' : '') + '</td>' +
+            '<td style="padding:4px;"><button type="button" class="btn-match-remove" ' +
+                'data-index="' + i + '" style="background:transparent;color:#c62828;border:none;' +
+                'font-size:16px;cursor:pointer;">✕</button></td>' +
+            '</tr>';
+    });
+    tbody.innerHTML = html;
+    bindMatchTable();
+}
+
+function bindMatchTable() {
+    document.querySelectorAll(".match-start").forEach(function(el) {
+        el.onchange = function() { matchCutResult[+el.dataset.index].start = el.value; };
+    });
+    document.querySelectorAll(".match-slide").forEach(function(el) {
+        el.onchange = function() { matchCutResult[+el.dataset.index].slide = el.value; };
+    });
+    document.querySelectorAll(".btn-match-remove").forEach(function(el) {
+        el.onclick = function() {
+            matchCutResult.splice(+el.dataset.index, 1);
+            renderMatchTable();
+        };
+    });
+}
+
+// ======================================================================
+// 50/50: выбор презентации + создание конфига
+// ======================================================================
+var selectedPresentation = matchPresentationName || "";
+
+function loadPresentations() {
+    var listEl = document.getElementById("presentation-list");
+    var msgEl = document.getElementById("match-init-msg");
+
+    msgEl.innerHTML = "⏳ Загружаю...";
+    msgEl.style.color = "#888";
+
+    fetch("/api/list-presentations/" + sessionId)
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.error) {
+                listEl.style.display = "block";
+                listEl.innerHTML = '<div style="color:#999;padding:10px;">' + data.error + '</div>';
+                msgEl.innerHTML = "⚠ " + data.error;
+                msgEl.style.color = "#f57f17";
+                return;
+            }
+            if (!data.files || data.files.length === 0) {
+                listEl.style.display = "block";
+                listEl.innerHTML = '<div style="color:#999;padding:10px;">Нет презентаций</div>';
+                msgEl.innerHTML = "⚠ Нет презентаций";
+                msgEl.style.color = "#f57f17";
+                return;
+            }
+
+            msgEl.innerHTML = "✅ Найдено: " + data.count;
+            msgEl.style.color = "#2e7d32";
+            listEl.style.display = "block";
+
+            var html = "";
+            data.files.forEach(function(f) {
+                html += '<div class="presentation-item" data-name="' + escapeAttr(f.name) + '" ' +
+                    'style="display:flex;align-items:center;gap:8px;padding:6px 8px;' +
+                    'cursor:pointer;font-size:13px;border-bottom:1px solid #f0f0f0;">' +
+                    '<span style="flex:1;">📄 ' + escapeAttr(f.name) + '</span>' +
+                    '</div>';
+            });
+            listEl.innerHTML = html;
+            bindPresentationItems();
+        })
+        .catch(function(err) {
+            msgEl.innerHTML = "❌ Ошибка: " + err;
+            msgEl.style.color = "#c62828";
+        });
+}
+
+function bindPresentationItems() {
+    document.querySelectorAll(".presentation-item").forEach(function(el) {
+        el.onclick = function() {
+            selectedPresentation = el.dataset.name;
+            document.querySelectorAll(".presentation-item").forEach(function(x) {
+                x.style.background = "";
+            });
+            el.style.background = "#e3f2fd";
+            document.getElementById("match-presentation-name").textContent = selectedPresentation;
+            document.getElementById("btn-match-create").disabled = !selectedPresentation;
+        };
+    });
+}
+
+function createMatchConfig() {
+    var msgEl = document.getElementById("match-init-msg");
+    if (!selectedPresentation) return;
+
+    var btn = document.getElementById("btn-match-create");
+    btn.disabled = true;
+    btn.textContent = "⏳ Сохраняю...";
+
+    fetch("/create_match_config/" + sessionId, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ presentation_name: selectedPresentation })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data.error) {
+            msgEl.innerHTML = "❌ " + data.error;
+            msgEl.style.color = "#c62828";
+            btn.disabled = false;
+            btn.textContent = "💾 Сохранить";
+            return;
+        }
+        matchHasConfig = true;
+        matchPresentationName = selectedPresentation;
+        initMatchTab();
+    })
+    .catch(function(err) {
+        msgEl.innerHTML = "❌ Ошибка: " + err;
+        msgEl.style.color = "#c62828";
+        btn.disabled = false;
+        btn.textContent = "💾 Сохранить";
+    });
+}
+
+// ======================================================================
+// 50/50: действия с результатом
+// ======================================================================
+function openMatchEditor() {
+    fetch("/api/open-match-editor/" + sessionId, { method: "POST" })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.error) { alert("❌ " + data.error); return; }
+            window.open(data.url, "_blank");
+        })
+        .catch(function(err) { alert("❌ " + err); });
+}
+
+function saveMatchResult() {
+    var msgEl = document.getElementById("match-result-msg");
+    msgEl.innerHTML = "⏳ Сохраняю...";
+    msgEl.style.color = "#888";
+
+    fetch("/api/save-match/" + sessionId, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cut_result: matchCutResult })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data.error) {
+            msgEl.innerHTML = "❌ " + data.error;
+            msgEl.style.color = "#c62828";
+        } else {
+            msgEl.innerHTML = "✅ Сохранено";
+            msgEl.style.color = "#2e7d32";
+        }
+    })
+    .catch(function(err) {
+        msgEl.innerHTML = "❌ Ошибка: " + err;
+        msgEl.style.color = "#c62828";
+    });
+}
+
+function clearMatchConfig() {
+    if (!confirm("Очистить config.json? Данные инициализации сохранятся в модели.")) return;
+    fetch("/api/clear-match/" + sessionId, { method: "POST" })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.error) { alert("❌ " + data.error); return; }
+            matchHasConfig = false;
+            matchCutResult = [];
+            selectedPresentation = matchPresentationName || "";
+            initMatchTab();
+            document.getElementById("match-presentation-name").textContent = selectedPresentation;
+            document.getElementById("btn-match-create").disabled = !selectedPresentation;
+        })
+        .catch(function(err) { alert("❌ " + err); });
+}
+
+function sendMatchQueue() {
+    var btn = document.getElementById("btn-match-send");
+    var orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "⏳ Отправляю...";
+
+    fetch("/run/api/send-match/" + sessionId, { method: "POST" })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            btn.disabled = false;
+            btn.textContent = orig;
+            if (data.error) { alert("❌ " + data.error); }
+            else { alert("✅ Отправлено: uid=" + data.task_uid + ", статус=" + data.status); }
+        })
+        .catch(function(err) {
+            btn.disabled = false;
+            btn.textContent = orig;
+            alert("❌ " + err);
+        });
+}
+
+// ======================================================================
+// 50/50: привязка кнопок
+// ======================================================================
+var btnListPres = document.getElementById("btn-list-presentations");
+if (btnListPres) btnListPres.addEventListener("click", loadPresentations);
+
+var btnMatchCreate = document.getElementById("btn-match-create");
+if (btnMatchCreate) btnMatchCreate.addEventListener("click", createMatchConfig);
+
+var btnMatchEditor = document.getElementById("btn-match-editor");
+if (btnMatchEditor) btnMatchEditor.addEventListener("click", openMatchEditor);
+
+var btnMatchAddRow = document.getElementById("btn-match-add-row");
+if (btnMatchAddRow) btnMatchAddRow.addEventListener("click", function() {
+    matchCutResult.push({ start: "", slide: "", confidence: null, source: "", clones: [], end: "", small: false });
+    renderMatchTable();
+    updateMatchResultView();
+});
+
+var btnMatchSave = document.getElementById("btn-match-save");
+if (btnMatchSave) btnMatchSave.addEventListener("click", saveMatchResult);
+
+var btnMatchClear = document.getElementById("btn-match-clear");
+if (btnMatchClear) btnMatchClear.addEventListener("click", clearMatchConfig);
+
+var btnMatchSend = document.getElementById("btn-match-send");
+if (btnMatchSend) btnMatchSend.addEventListener("click", sendMatchQueue);
+
+// Инициализация вкладки 50/50
+if (document.getElementById("match-init-section")) {
+    initMatchTab();
+    if (matchPresentationName) {
+        document.getElementById("match-presentation-name").textContent = matchPresentationName;
+        document.getElementById("btn-match-create").disabled = false;
+    }
+}
 
 </script>
 

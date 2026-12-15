@@ -227,3 +227,31 @@ class SessionUpdated(db.Model):
             return json.loads(self.new_data)
         except (json.JSONDecodeError, TypeError):
             return {}
+
+class PresentationMatching(db.Model):
+    """Доп. данные сессии для финального видео 50/50 (видео + слайд).
+    Связь один-к-одному с Session. Session не меняем."""
+    __tablename__ = "presentation_matching"
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    session_id = db.Column(
+        db.Integer, db.ForeignKey("sessions.id"), nullable=False, unique=True
+    )
+
+    # Имя выбранной презентации (из <source>/presentations/*.pdf)
+    presentation_name = db.Column(db.String(500), default="")
+
+    # Полный путь к папке, где лежит config.json
+    config_dir = db.Column(db.String(1000), default="")
+
+    # Доп. параметры (JSON), если понадобится расширить
+    extra_params = db.Column(db.Text, default="")
+
+    # Односторонняя связь — Session не меняем
+    session = db.relationship(
+        "Session", foreign_keys=[session_id], uselist=False
+    )
+
+    def __repr__(self):
+        return f"<PresentationMatching session={self.session_id}>"
+    

@@ -1,8 +1,9 @@
 import json as json_module
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, current_app
-from models import db, Session, Course, Clip, ConcatJob, Command, SessionUpdated, Room, Performer
+from models import db, Session, Course, Clip, ConcatJob, Command, SessionUpdated, Room, Performer, PresentationMatching
 from datetime import datetime, date, time as dt_time
 import os
+import json
 from flask import jsonify
 import requests
 from view_helpers import attention_color
@@ -410,6 +411,30 @@ def edit_session(session_id):
     if not clips:
         clips = [Clip(file_path="", start_time="", duration="", sort_order=0)]
 
+    # --- 50/50 (PresentationMatching) ---
+    real_clips = [c for c in session.clips if c.file_path]
+    match_clip = None
+    if len(real_clips) == 1:
+        c = real_clips[0]
+        match_clip = {
+            "start_time": c.start_time or "",
+            "duration": c.duration or "",
+            "file_path": c.file_path,
+        }
+
+    pm = PresentationMatching.query.filter_by(session_id=session.id).first()
+    match_presentation_name = pm.presentation_name if pm else ""
+
+    match_config_exists = False
+    match_cut_result = []
+    if match_clip is not None:
+        config_path = os.path.join(_full_source_path(session), "config.json")
+        match_config_exists = os.path.exists(config_path)
+        if match_config_exists:
+            with open(config_path, encoding="utf-8") as _f:
+                _cfg = json.load(_f)
+            match_cut_result = _cfg.get("cut_result", [])
+
     return render_template(
         "edit_session.html",
         session=session,
@@ -422,6 +447,10 @@ def edit_session(session_id):
         output_dir_exists=output_dir_exists,
         valid_statuses=Session.VALID_STATUSES,
         clips=clips,
+        match_clip=match_clip,
+        match_presentation_name=match_presentation_name,
+        match_config_exists=match_config_exists,
+        match_cut_result=match_cut_result,
     )
 
 @bp.route("/commands")
@@ -506,3 +535,149 @@ def commands_generate():
         "success",
     )
     return redirect(url_for("main.commands_page"))
+
+@bp.route("/create_match_config/<int:session_id>", methods=["POST"])
+def match_video_init(session_id):
+    """Создаёт config.json в папке исходников и сохраняет выбор в модели."""
+    session = Session.query.get_or_404(session_id)
+
+    if request.is_json:
+        data = request.get_json() or {}
+    else:
+        data = request.form
+    presentation_name = (data.get("presentation_name", "") or "").strip()
+
+    if not presentation_name:
+        return jsonify({"error": "Не выбрана презентация"}), 400
+
+    cfg = build_match_video_init_config(session, presentation_name)
+    if cfg is None:
+        return jsonify({"error": "Нужен ровно один клип с file_path"}), 400
+
+    source_dir = _full_source_path(session)
+    presentations_dir = os.path.join(source_dir, "presentations")
+
+    # Проверяем существование папки presentations
+    if not os.path.isdir(presentations_dir):
+        return jsonify({"error": "Папка presentations не найдена"}), 400
+
+    config_path = os.path.join(source_dir, "config.json")
+
+    # Сохраняем в модель (создаём запись, если нет)
+    pm = PresentationMatching.query.filter_by(session_id=session.id).first()
+    if pm is None:
+        pm = PresentationMatching(session_id=session.id)
+        db.session.add(pm)
+    pm.presentation_name = presentation_name
+    pm.config_dir = source_dir
+    db.session.commit()
+
+    # Пишем файл
+    os.makedirs(source_dir, exist_ok=True)
+    with open(config_path, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+
+    return jsonify({"ok": True, "config_path": config_path})
+
+FIFTY_FIFTY_INIT_DEFAULTS = {
+    "step": "",
+    "bounds": {"x": 950, "y": 110, "w": 890, "h": 470},
+    "ffmpeg_bin": "ffmpeg",
+    "freeze_threshold": "-50dB",
+    "freeze_duration": 3,
+    "matcher": "sift",
+    "ratio_threshold": 0.75,
+    "min_inliers": 15,
+    "pdf_dpi": 150,
+    "tmp_dir": "tmp",
+}
+
+
+def build_match_video_init_config(session, presentation_name):
+    """Собирает dict для config.json (инициализация 50/50).
+    Возвращает None, если нет ровно одного клипа с file_path."""
+    clips = [c for c in session.clips if c.file_path]
+    if len(clips) != 1:
+        return None
+    clip = clips[0]
+
+    source_dir = _full_source_path(session)
+
+    cfg = dict(FIFTY_FIFTY_INIT_DEFAULTS)
+    cfg.update({
+        "video_path": normalize_path(os.path.join(source_dir, clip.file_path)),
+        "pdf_path": normalize_path(
+            os.path.join(source_dir, "presentations", presentation_name)
+        ),
+        "start": clip.start_time or "00:00:00",
+        "duration": clip.duration or "00:00:00",
+        "output_path": _full_output_path(session),  # external_id.mp4
+    })
+    return cfg
+
+# ------------------------------------------------------------------
+# Матрчинг
+# ------------------------------------------------------------------
+
+
+@bp.route("/api/list-presentations/<int:session_id>", methods=["GET"])
+def api_list_presentations(session_id):
+    """Список PDF из <source>/presentations (только имена)."""
+    session = Session.query.get_or_404(session_id)
+
+    source_dir = _full_source_path(session)
+    presentations_dir = os.path.join(source_dir, "presentations")
+
+    if not os.path.isdir(presentations_dir):
+        return jsonify({"error": "Папка presentations не найдена"}), 404
+
+    files = []
+    for name in sorted(os.listdir(presentations_dir)):
+        if name.lower().endswith(".pdf"):
+            full = os.path.join(presentations_dir, name)
+            files.append({
+                "name": name,
+                "size": os.path.getsize(full) if os.path.isfile(full) else 0,
+            })
+
+    return jsonify({"files": files, "count": len(files)})
+
+@bp.route("/api/save-match/<int:session_id>", methods=["POST"])
+def api_save_match(session_id):
+    """Записывает cut_result в config.json (обновляя существующий файл)."""
+    session = Session.query.get_or_404(session_id)
+
+    data = request.get_json() or {}
+    cut_result = data.get("cut_result")
+
+    if not isinstance(cut_result, list):
+        return jsonify({"error": "cut_result должен быть списком"}), 400
+
+    source_dir = _full_source_path(session)
+    config_path = os.path.join(source_dir, "config.json")
+
+    if not os.path.exists(config_path):
+        return jsonify({"error": "config.json не найден"}), 404
+
+    with open(config_path, encoding="utf-8") as f:
+        cfg = json.load(f)
+
+    cfg["cut_result"] = cut_result
+
+    with open(config_path, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+
+    return jsonify({"ok": True})
+
+@bp.route("/api/clear-match/<int:session_id>", methods=["POST"])
+def api_clear_match(session_id):
+    """Удаляет config.json, но оставляет данные инициализации в модели."""
+    session = Session.query.get_or_404(session_id)
+
+    source_dir = _full_source_path(session)
+    config_path = os.path.join(source_dir, "config.json")
+
+    if os.path.exists(config_path):
+        os.remove(config_path)
+
+    return jsonify({"ok": True})
