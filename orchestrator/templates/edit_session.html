@@ -19,307 +19,7 @@
 </div>
 
 <!-- ====================================================================== -->
-<!-- ФОРМА (блоки внутри)                                                    -->
-<!-- ====================================================================== -->
-<form method="post">
-<input type="hidden" name="action" value="save">
-
-<!-- ====================================================================== -->
-<!-- БЛОК 2: Основные поля + курс                                             -->
-<!-- ====================================================================== -->
-<div class="block">
-    <div class="block-header">✏️ Основные поля</div>
-    <div class="block-body" style="display:flex;flex-direction:column;gap:10px;max-width:600px;">
-        <div>
-            <label>Название:</label>
-            <input type="text" name="title" value="{{ session.title|e }}" style="width:100%;">
-        </div>
-        <div>
-            <label>Автор:</label>
-            <input type="text" name="author" value="{{ session.author|e }}" style="width:100%;">
-        </div>
-        <div>
-            <label>Курс:</label>
-            <select name="course_id" style="width:100%;">
-                <option value="">Без курса</option>
-                {% for c in courses %}
-                    <option value="{{ c.id }}" {% if session.course_id == c.id %}selected{% endif %}>
-                        {{ c.name }} ({{ c.course_type }})
-                    </option>
-                {% endfor %}
-            </select>
-        </div>
-
-        <!-- ===== Время начала ===== -->
-        <div>
-            <label>Время начала:</label>
-            <input type="time" name="time_start"
-                   value="{{ session.time_start.strftime('%H:%M') if session.time_start else '' }}"
-                   style="width:100%;">
-        </div>
-
-        <!-- ===== Комнаты (множественный выбор) ===== -->
-        <div>
-            <label>Комнаты:</label>
-            <select name="room_ids" multiple
-                    style="width:100%; min-height:80px;">
-                {% for room in rooms_all %}
-                    <option value="{{ room.id }}"
-                        {% if room in session.rooms %}selected{% endif %}>
-                        {{ room.name }}
-                    </option>
-                {% endfor %}
-            </select>
-            <span style="font-size:11px;color:#999;">Ctrl+Click для множественного выбора</span>
-        </div>
-
-        <!-- ===== Исполнитель ===== -->
-        <div>
-            <label>Исполнитель:</label>
-            <select name="performer_id" style="width:100%;">
-                <option value="">—</option>
-                {% for p in performers_all %}
-                    <option value="{{ p.id }}"
-                        {% if session.performer_id == p.id %}selected{% endif %}>
-                        {{ p.name }}
-                    </option>
-                {% endfor %}
-            </select>
-        </div>
-
-        <div>
-            <label>Заметки:</label>
-            <textarea name="notes" rows="3" style="width:100%;">{{ session.notes or '' }}</textarea>
-        </div>
-    </div>
-</div>
-
-
-<!-- ====================================================================== -->
-<!-- БЛОК 3: Пути                                                             -->
-<!-- ====================================================================== -->
-<div class="block">
-    <div class="block-header">📁 Пути</div>
-    <div class="block-body" style="display:flex;flex-direction:column;gap:10px;max-width:700px;">
-
-        <div style="background:#f8f9fa;padding:10px;border-radius:4px;">
-            <label style="font-weight:600;">Source (относительно курса):</label>
-            <input type="text" name="source_file_path"
-                   id="source_file_path"
-                   value="{{ session.source_file_path|e }}"
-                   placeholder="2740/lecture.ts"
-                   style="width:100%;margin-top:3px;">
-            <div style="font-size:11px;color:#888;margin-top:3px;word-break:break-all;">
-                Полный путь: <code id="source_full_label">{{ source_full or '—' }}</code>
-                <span id="source_status" style="margin-left:8px;color:{% if source_exists %}#2e7d32{% else %}#c62828{% endif %};">
-                    {% if source_full %}
-                        {{ '✅ существует' if source_exists else '❌ не найден' }}
-                    {% endif %}
-                </span>
-            </div>
-        </div>
-
-        <div style="background:#f8f9fa;padding:10px;border-radius:4px;">
-            <label style="font-weight:600;">Output (относительно курса):</label>
-            <input type="text" name="output_file_path"
-                   id="output_file_path"
-                   value="{{ session.output_file_path|e }}"
-                   placeholder="2740/"
-                   style="width:100%;margin-top:3px;">
-            <div style="font-size:11px;color:#888;margin-top:3px;word-break:break-all;">
-                Полный путь: <code id="output_full_label">{{ output_full or '—' }}</code>
-                <span id="output_status" style="margin-left:8px;color:{% if output_dir_exists %}#2e7d32{% else %}#c62828{% endif %};">
-                    {% if output_full %}
-                        {{ '✅ папка есть' if output_dir_exists else '❌ папки нет' }}
-                    {% endif %}
-                </span>
-            </div>
-        </div>
-
-        <!-- Кнопки -->
-        <div style="display:flex;gap:10px;align-items:center;">
-            <button type="button" id="btn-check-paths" class="btn"
-                    style="background:#555;">
-                🔍 Проверить пути
-            </button>
-
-            {% if session.course and (session.course.source_file_path or session.course.output_file_path) %}
-            <button type="button" id="btn-create-folders" class="btn"
-                    style="background:#2e7d32;">
-                📂 Создать папки
-            </button>
-            <span style="font-size:11px;color:#888;">
-                → {{ session.course.source_file_path or '?' }}/{{ session.date.strftime('%m.%d') }}/records
-                &nbsp;|&nbsp;
-                {{ session.course.output_file_path or '?' }}/{{ session.date.strftime('%m.%d') }}/ready
-            </span>
-            {% endif %}
-        </div>
-        <div id="path-actions-msg" style="font-size:12px;"></div>
-
-    </div>
-</div>
-
-<!-- ====================================================================== -->
-<!-- БЛОК 3.5: Подготовка                                                     -->
-<!-- ====================================================================== -->
-<div class="block">
-    <div class="block-header">🔧 Подготовка</div>
-    <div class="block-body" style="display:flex;flex-direction:column;gap:12px;">
-
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-            <button type="button" id="btn-list-mts" class="btn" style="background:#555;">
-                📋 Показать MTS-файлы
-            </button>
-            <button type="button" id="btn-concat-save" class="btn"
-                    style="background:#00695c;display:none;">
-                🧩 Склеить TS
-            </button>
-            <span id="prep-folder" style="font-size:11px;color:#888;"></span>
-        </div>
-
-        <!-- Список файлов -->
-        <div id="mts-file-list" style="display:none;max-height:250px;overflow-y:auto;
-                    border:1px solid #e0e0e0;border-radius:6px;padding:10px;background:#fafafa;">
-            <!-- Заполняется JS -->
-        </div>
-
-        <div id="prep-msg" style="font-size:12px;"></div>
-        <button type="button" id="btn-send-join" class="btn"
-        style="background:#1565c0;">Отправить склейку в очередь</button>
-        <!-- Существующие склейки -->
-        <div id="concat-jobs-section" style="display:none;
-                    border-top:1px solid #e0e0e0;padding-top:12px;">
-            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
-                <span style="font-weight:600;font-size:13px;">📦 Склейки</span>
-                <button type="button" id="btn-concat-delete" class="btn"
-                        style="background:#c62828;font-size:11px;padding:4px 10px;display:none;">
-                    🗑 Удалить выбранные
-                </button>
-                <span id="concat-jobs-msg" style="font-size:11px;color:#888;"></span>
-            </div>
-            <div id="concat-jobs-list" style="max-height:200px;overflow-y:auto;
-                        border:1px solid #e0e0e0;border-radius:6px;padding:8px;background:#fafafa;">
-                <!-- Заполняется JS -->
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- ====================================================================== -->
-<!-- БЛОК 4: Монтаж                                                           -->
-<!-- ====================================================================== -->
-<div class="block">
-    <div class="block-header">
-        <span>✂️ Монтаж</span>
-        <button type="button" id="btn-add-clip" class="btn"
-                style="font-size:11px;padding:4px 10px;background:#555;">
-            + Добавить файл
-        </button>
-    </div>
-    <div class="block-body" style="display:flex;flex-direction:column;gap:12px;">
-    <div id="clips-container" style="display:flex;flex-direction:column;gap:12px;">
-        {% for clip in clips %}
-        <div class="clip-row" data-index="{{ loop.index0 }}"
-             style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;
-                    background:#f8f9fa;padding:10px;border-radius:4px;">
-            <input type="hidden" name="clip_count" value="{{ clips|length }}"
-                   class="clip-count">
-
-            <div>
-                <label>Файл:</label>
-                <input type="text" name="clip_file_path_{{ loop.index0 }}"
-                       value="{{ clip.file_path|e }}"
-                       placeholder="lecture_part1.ts"
-                       style="min-width:200px;">
-            </div>
-
-            <div>
-                <label>Начало:</label>
-                <input type="text" name="clip_start_time_{{ loop.index0 }}"
-                       value="{{ clip.start_time or '' }}"
-                       placeholder="00:00:00"
-                       pattern="[0-9]{2}:[0-9]{2}:[0-9]{2}"
-                       style="width:90px;">
-            </div>
-
-            <div>
-                <label>Длит.:</label>
-                <input type="text" name="clip_duration_{{ loop.index0 }}"
-                       value="{{ clip.duration or '' }}"
-                       placeholder="01:00:00"
-                       pattern="[0-9]{2}:[0-9]{2}:[0-9]{2}"
-                       style="width:90px;">
-            </div>
-
-            <button type="button" class="btn-remove-clip"
-                    style="background:transparent;color:#c62828;border:none;
-                           font-size:18px;cursor:pointer;padding:0 5px;"
-                    title="Удалить">
-                ✕
-            </button>
-        </div>
-        {% endfor %}
-    </div>
-
-    <div style="border-top:1px solid #e0e0e0;padding-top:12px;">
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-            <button type="button" id="btn-list-edit-files" class="btn" style="background:#555;">
-                📁 Показать файлы (records)
-            </button>
-            <span id="edit-folder" style="font-size:11px;color:#888;"></span>
-        </div>
-        <div id="edit-file-list" style="display:none;max-height:250px;overflow-y:auto;
-                    border:1px solid #e0e0e0;border-radius:6px;padding:10px;background:#fafafa;margin-top:10px;">
-            <!-- Заполняется JS -->
-        </div>
-        <div id="edit-msg" style="font-size:12px;"></div>
-    </div>
-</div>
-</div>
-
-<!-- ====================================================================== -->
-<!-- БЛОК 4.5: Результат                                                     -->
-<!-- ====================================================================== -->
-<div class="block">
-    <div class="block-header">
-        <span>🎬 Результат</span>
-        <button type="button" id="btn-refresh-ready" class="btn"
-                style="font-size:11px;padding:4px 10px;background:#555;">
-            🔄 Обновить
-        </button>
-    </div>
-    <div class="block-body" style="display:flex;flex-direction:column;gap:12px;">
-        <span id="ready-folder" style="font-size:11px;color:#888;"></span>
-        <div id="ready-file-list" style="max-height:250px;overflow-y:auto;
-                    border:1px solid #e0e0e0;border-radius:6px;padding:10px;background:#fafafa;">
-            <!-- Заполняется JS -->
-        </div>
-        <div id="ready-msg" style="font-size:12px;"></div>
-    </div>
-</div>
-
-<!-- ====================================================================== -->
-<!-- БЛОК 5: Действия                                                         -->
-<!-- ====================================================================== -->
-<div class="block">
-    <div class="block-header">⚡ Действия</div>
-    <div class="block-body" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-        <button type="submit">💾 Сохранить</button>
-        <button type="button" id="btn-send-run" class="btn"
-        style="background:#1565c0;">
-    📤 В внешнюю очередь
-    </button>
-    <a href="{{ url_for('main.dashboard') }}" class="btn" style="text-decoration:none;background:#888;">
-            ← Дашборд
-        </a>
-    </div>
-</div>
-
-</form>
-
-<!-- ====================================================================== -->
-<!-- БЛОК 6: Смена статуса (отдельная форма)                                  -->
+<!-- БЛОК 6: Смена статуса (отдельная форма, перемещён вверх)                 -->
 <!-- ====================================================================== -->
 <div class="block">
     <div class="block-header">🔀 Сменить статус</div>
@@ -339,7 +39,324 @@
 </div>
 
 <!-- ====================================================================== -->
-<!-- Стили для блоков                                                        -->
+<!-- ФОРМА (действия + вкладки с блоками)                                     -->
+<!-- ====================================================================== -->
+<form method="post">
+<input type="hidden" name="action" value="save">
+
+<!-- ====================================================================== -->
+<!-- БЛОК 5: Действия                                                         -->
+<!-- ====================================================================== -->
+<div class="block">
+    <div class="block-header">⚡ Действия</div>
+    <div class="block-body" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <button type="submit">💾 Сохранить</button>
+        <button type="button" id="btn-send-run" class="btn"
+        style="background:#1565c0;">
+    📤 В внешнюю очередь
+    </button>
+    <a href="{{ url_for('main.dashboard') }}" class="btn" style="text-decoration:none;background:#888;">
+            ← Дашборд
+        </a>
+    </div>
+</div>
+
+<!-- ====================================================================== -->
+<!-- ВКЛАДКИ (навигация)                                                      -->
+<!-- ====================================================================== -->
+<div class="tabs-nav">
+    <button type="button" class="tab-btn active" data-tab="tab-main">✏️ Основные поля</button>
+    <button type="button" class="tab-btn" data-tab="tab-paths">📁 Пути</button>
+    <button type="button" class="tab-btn" data-tab="tab-prep">🔧 Подготовка</button>
+    <button type="button" class="tab-btn" data-tab="tab-edit">✂️ Монтаж</button>
+    <button type="button" class="tab-btn" data-tab="tab-result">🎬 Результат</button>
+</div>
+
+<!-- ====================================================================== -->
+<!-- ВКЛАДКА: Основные поля                                                   -->
+<!-- ====================================================================== -->
+<div class="tab-panel active" id="tab-main">
+    <div class="block">
+        <div class="block-body" style="display:flex;flex-direction:column;gap:10px;max-width:600px;">
+            <div>
+                <label>Название:</label>
+                <input type="text" name="title" value="{{ session.title|e }}" style="width:100%;">
+            </div>
+            <div>
+                <label>Автор:</label>
+                <input type="text" name="author" value="{{ session.author|e }}" style="width:100%;">
+            </div>
+            <div>
+                <label>Курс:</label>
+                <select name="course_id" style="width:100%;">
+                    <option value="">Без курса</option>
+                    {% for c in courses %}
+                        <option value="{{ c.id }}" {% if session.course_id == c.id %}selected{% endif %}>
+                            {{ c.name }} ({{ c.course_type }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- ===== Время начала ===== -->
+            <div>
+                <label>Время начала:</label>
+                <input type="time" name="time_start"
+                       value="{{ session.time_start.strftime('%H:%M') if session.time_start else '' }}"
+                       style="width:100%;">
+            </div>
+
+            <!-- ===== Комнаты (множественный выбор) ===== -->
+            <div>
+                <label>Комнаты:</label>
+                <select name="room_ids" multiple
+                        style="width:100%; min-height:80px;">
+                    {% for room in rooms_all %}
+                        <option value="{{ room.id }}"
+                            {% if room in session.rooms %}selected{% endif %}>
+                            {{ room.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+                <span style="font-size:11px;color:#999;">Ctrl+Click для множественного выбора</span>
+            </div>
+
+            <!-- ===== Исполнитель ===== -->
+            <div>
+                <label>Исполнитель:</label>
+                <select name="performer_id" style="width:100%;">
+                    <option value="">—</option>
+                    {% for p in performers_all %}
+                        <option value="{{ p.id }}"
+                            {% if session.performer_id == p.id %}selected{% endif %}>
+                            {{ p.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label>Заметки:</label>
+                <textarea name="notes" rows="3" style="width:100%;">{{ session.notes or '' }}</textarea>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ====================================================================== -->
+<!-- ВКЛАДКА: Пути                                                            -->
+<!-- ====================================================================== -->
+<div class="tab-panel" id="tab-paths">
+    <div class="block">
+        <div class="block-body" style="display:flex;flex-direction:column;gap:10px;max-width:700px;">
+
+            <div style="background:#f8f9fa;padding:10px;border-radius:4px;">
+                <label style="font-weight:600;">Source (относительно курса):</label>
+                <input type="text" name="source_file_path"
+                       id="source_file_path"
+                       value="{{ session.source_file_path|e }}"
+                       placeholder="2740/lecture.ts"
+                       style="width:100%;margin-top:3px;">
+                <div style="font-size:11px;color:#888;margin-top:3px;word-break:break-all;">
+                    Полный путь: <code id="source_full_label">{{ source_full or '—' }}</code>
+                    <span id="source_status" style="margin-left:8px;color:{% if source_exists %}#2e7d32{% else %}#c62828{% endif %};">
+                        {% if source_full %}
+                            {{ '✅ существует' if source_exists else '❌ не найден' }}
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+
+            <div style="background:#f8f9fa;padding:10px;border-radius:4px;">
+                <label style="font-weight:600;">Output (относительно курса):</label>
+                <input type="text" name="output_file_path"
+                       id="output_file_path"
+                       value="{{ session.output_file_path|e }}"
+                       placeholder="2740/"
+                       style="width:100%;margin-top:3px;">
+                <div style="font-size:11px;color:#888;margin-top:3px;word-break:break-all;">
+                    Полный путь: <code id="output_full_label">{{ output_full or '—' }}</code>
+                    <span id="output_status" style="margin-left:8px;color:{% if output_dir_exists %}#2e7d32{% else %}#c62828{% endif %};">
+                        {% if output_full %}
+                            {{ '✅ папка есть' if output_dir_exists else '❌ папки нет' }}
+                        {% endif %}
+                    </span>
+                </div>
+            </div>
+
+            <!-- Кнопки -->
+            <div style="display:flex;gap:10px;align-items:center;">
+                <button type="button" id="btn-check-paths" class="btn"
+                        style="background:#555;">
+                    🔍 Проверить пути
+                </button>
+
+                {% if session.course and (session.course.source_file_path or session.course.output_file_path) %}
+                <button type="button" id="btn-create-folders" class="btn"
+                        style="background:#2e7d32;">
+                    📂 Создать папки
+                </button>
+                <span style="font-size:11px;color:#888;">
+                    → {{ session.course.source_file_path or '?' }}/{{ session.date.strftime('%m.%d') }}/records
+                    &nbsp;|&nbsp;
+                    {{ session.course.output_file_path or '?' }}/{{ session.date.strftime('%m.%d') }}/ready
+                </span>
+                {% endif %}
+            </div>
+            <div id="path-actions-msg" style="font-size:12px;"></div>
+
+        </div>
+    </div>
+</div>
+
+<!-- ====================================================================== -->
+<!-- ВКЛАДКА: Подготовка                                                      -->
+<!-- ====================================================================== -->
+<div class="tab-panel" id="tab-prep">
+    <div class="block">
+        <div class="block-body" style="display:flex;flex-direction:column;gap:12px;">
+
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                <button type="button" id="btn-list-mts" class="btn" style="background:#555;">
+                    📋 Показать MTS-файлы
+                </button>
+                <button type="button" id="btn-concat-save" class="btn"
+                        style="background:#00695c;display:none;">
+                    🧩 Склеить TS
+                </button>
+                <span id="prep-folder" style="font-size:11px;color:#888;"></span>
+            </div>
+
+            <!-- Список файлов -->
+            <div id="mts-file-list" style="display:none;max-height:250px;overflow-y:auto;
+                        border:1px solid #e0e0e0;border-radius:6px;padding:10px;background:#fafafa;">
+                <!-- Заполняется JS -->
+            </div>
+
+            <div id="prep-msg" style="font-size:12px;"></div>
+            <button type="button" id="btn-send-join" class="btn"
+            style="background:#1565c0;">Отправить склейку в очередь</button>
+            <!-- Существующие склейки -->
+            <div id="concat-jobs-section" style="display:none;
+                        border-top:1px solid #e0e0e0;padding-top:12px;">
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                    <span style="font-weight:600;font-size:13px;">📦 Склейки</span>
+                    <button type="button" id="btn-concat-delete" class="btn"
+                            style="background:#c62828;font-size:11px;padding:4px 10px;display:none;">
+                        🗑 Удалить выбранные
+                    </button>
+                    <span id="concat-jobs-msg" style="font-size:11px;color:#888;"></span>
+                </div>
+                <div id="concat-jobs-list" style="max-height:200px;overflow-y:auto;
+                            border:1px solid #e0e0e0;border-radius:6px;padding:8px;background:#fafafa;">
+                    <!-- Заполняется JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ====================================================================== -->
+<!-- ВКЛАДКА: Монтаж                                                          -->
+<!-- ====================================================================== -->
+<div class="tab-panel" id="tab-edit">
+    <div class="block">
+        <div class="block-header">
+            <span>✂️ Монтаж</span>
+            <button type="button" id="btn-add-clip" class="btn"
+                    style="font-size:11px;padding:4px 10px;background:#555;">
+                + Добавить файл
+            </button>
+        </div>
+        <div class="block-body" style="display:flex;flex-direction:column;gap:12px;">
+        <div id="clips-container" style="display:flex;flex-direction:column;gap:12px;">
+            {% for clip in clips %}
+            <div class="clip-row" data-index="{{ loop.index0 }}"
+                 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+                        background:#f8f9fa;padding:10px;border-radius:4px;">
+                <input type="hidden" name="clip_count" value="{{ clips|length }}"
+                       class="clip-count">
+
+                <div>
+                    <label>Файл:</label>
+                    <input type="text" name="clip_file_path_{{ loop.index0 }}"
+                           value="{{ clip.file_path|e }}"
+                           placeholder="lecture_part1.ts"
+                           style="min-width:200px;">
+                </div>
+
+                <div>
+                    <label>Начало:</label>
+                    <input type="text" name="clip_start_time_{{ loop.index0 }}"
+                           value="{{ clip.start_time or '' }}"
+                           placeholder="00:00:00"
+                           pattern="[0-9]{2}:[0-9]{2}:[0-9]{2}"
+                           style="width:90px;">
+                </div>
+
+                <div>
+                    <label>Длит.:</label>
+                    <input type="text" name="clip_duration_{{ loop.index0 }}"
+                           value="{{ clip.duration or '' }}"
+                           placeholder="01:00:00"
+                           pattern="[0-9]{2}:[0-9]{2}:[0-9]{2}"
+                           style="width:90px;">
+                </div>
+
+                <button type="button" class="btn-remove-clip"
+                        style="background:transparent;color:#c62828;border:none;
+                               font-size:18px;cursor:pointer;padding:0 5px;"
+                        title="Удалить">
+                    ✕
+                </button>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div style="border-top:1px solid #e0e0e0;padding-top:12px;">
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                <button type="button" id="btn-list-edit-files" class="btn" style="background:#555;">
+                    📁 Показать файлы (records)
+                </button>
+                <span id="edit-folder" style="font-size:11px;color:#888;"></span>
+            </div>
+            <div id="edit-file-list" style="display:none;max-height:250px;overflow-y:auto;
+                        border:1px solid #e0e0e0;border-radius:6px;padding:10px;background:#fafafa;margin-top:10px;">
+                <!-- Заполняется JS -->
+            </div>
+            <div id="edit-msg" style="font-size:12px;"></div>
+        </div>
+    </div>
+    </div>
+</div>
+
+<!-- ====================================================================== -->
+<!-- ВКЛАДКА: Результат                                                       -->
+<!-- ====================================================================== -->
+<div class="tab-panel" id="tab-result">
+    <div class="block">
+        <div class="block-header">
+            <span>🎬 Результат</span>
+            <button type="button" id="btn-refresh-ready" class="btn"
+                    style="font-size:11px;padding:4px 10px;background:#555;">
+                🔄 Обновить
+            </button>
+        </div>
+        <div class="block-body" style="display:flex;flex-direction:column;gap:12px;">
+            <span id="ready-folder" style="font-size:11px;color:#888;"></span>
+            <div id="ready-file-list" style="max-height:250px;overflow-y:auto;
+                        border:1px solid #e0e0e0;border-radius:6px;padding:10px;background:#fafafa;">
+                <!-- Заполняется JS -->
+            </div>
+            <div id="ready-msg" style="font-size:12px;"></div>
+        </div>
+    </div>
+</div>
+
+</form>
+
+<!-- ====================================================================== -->
+<!-- Стили для блоков и вкладок                                               -->
 <!-- ====================================================================== -->
 <style>
     .block {
@@ -371,10 +388,64 @@
     .block-body .value {
         font-size: 14px;
     }
+
+    .tabs-nav {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 15px;
+        flex-wrap: wrap;
+        border-bottom: 2px solid #e0e0e0;
+    }
+    .tab-btn {
+        padding: 10px 16px;
+        border: 1px solid #e0e0e0;
+        border-bottom: none;
+        background: #fafafa;
+        color: #555;
+        cursor: pointer;
+        font-size: 14px;
+        border-radius: 6px 6px 0 0;
+        margin-bottom: -2px;
+    }
+    .tab-btn:hover {
+        background: #f0f0f0;
+    }
+    .tab-btn.active {
+        background: #fff;
+        color: #1565c0;
+        font-weight: 600;
+        border-bottom: 2px solid #fff;
+    }
+    .tab-panel {
+        display: none;
+    }
+    .tab-panel.active {
+        display: block;
+    }
 </style>
 
 <script>
 var sessionId = {{ session.id }};
+
+// --- Переключение вкладок ---
+function showTab(tabId) {
+    document.querySelectorAll(".tab-panel").forEach(function(p) {
+        p.classList.remove("active");
+    });
+    document.querySelectorAll(".tab-btn").forEach(function(b) {
+        b.classList.remove("active");
+    });
+    var panel = document.getElementById(tabId);
+    if (panel) panel.classList.add("active");
+    var btn = document.querySelector('.tab-btn[data-tab="' + tabId + '"]');
+    if (btn) btn.classList.add("active");
+}
+
+document.querySelectorAll(".tab-btn").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+        showTab(this.dataset.tab);
+    });
+});
 
 // --- Добавление клипа ---
 document.getElementById("btn-add-clip").addEventListener("click", function() {
