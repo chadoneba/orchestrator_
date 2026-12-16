@@ -428,6 +428,11 @@
                         <button type="button" id="btn-match-editor" class="btn"
                                 style="background:#00695c;">🔍 Открыть в редакторе</button>
                     </div>
+                   
+                         <button type="button" id="btn-send-match" class="btn"
+                            style="background:#00695c;">
+                                📤 Отправить 50/50 во внешнюю очередь
+                            </button>
                 </div>
 
                 <!-- Таблица cut_result -->
@@ -1384,6 +1389,9 @@ if (btnListPres) btnListPres.addEventListener("click", loadPresentations);
 
 var btnMatchCreate = document.getElementById("btn-match-create");
 if (btnMatchCreate) btnMatchCreate.addEventListener("click", createMatchConfig);
+
+var handleMatch = makeSendButtonHandler("btn-send-match", "/run/api/match_slides/");
+    handleMatch(sessionId);
 
 var btnMatchEditor = document.getElementById("btn-match-editor");
 if (btnMatchEditor) btnMatchEditor.addEventListener("click", openMatchEditor);
