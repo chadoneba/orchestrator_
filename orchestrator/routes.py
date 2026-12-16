@@ -12,6 +12,16 @@ from api_helpers import _full_output_path,  _full_source_path, normalize_path, b
 
 bp = Blueprint("main", __name__)
 
+MATCH_STEPS = [
+    "init",
+    "freeze_detection",
+    "natural_frames",
+    "extract_frames",
+    "extract_slides",
+    "recognize",
+    "analyze",
+]
+
 
 # ------------------------------------------------------------------
 # Дашборд
@@ -432,14 +442,15 @@ def edit_session(session_id):
 
     match_config_exists = False
     match_cut_result = []
-    if match_clip is not None:
+    match_steps = []
+    if match_clip is not None and pm is not None and pm.config_dir:
         config_path = os.path.join(pm.config_dir, "config.json")
-        
         match_config_exists = os.path.exists(config_path)
         if match_config_exists:
             with open(config_path, encoding="utf-8") as _f:
                 _cfg = json.load(_f)
             match_cut_result = _cfg.get("cut_result", [])
+            match_steps = _cfg.get("steps", [])
 
     return render_template(
         "edit_session.html",
@@ -457,6 +468,8 @@ def edit_session(session_id):
         match_presentation_name=match_presentation_name,
         match_config_exists=match_config_exists,
         match_cut_result=match_cut_result,
+        match_steps=match_steps,
+        match_all_steps=MATCH_STEPS,
     )
 
 @bp.route("/commands")
@@ -559,6 +572,9 @@ def match_video_init(session_id):
     cfg = build_match_video_init_config(session, presentation_name)
     if cfg is None:
         return jsonify({"error": "Нужен ровно один клип с file_path"}), 400
+
+    cfg["step"] = ""
+    cfg["steps"] = list(MATCH_STEPS)
 
     source_dir = _full_source_path(session)
     config_dir = os.path.join(source_dir,"match_{}".format(session.external_id))
@@ -666,3 +682,35 @@ def api_clear_match(session_id):
         os.remove(config_path)
 
     return jsonify({"ok": True})
+
+@bp.route("/api/save-match-steps/<int:session_id>", methods=["POST"])
+def api_save_match_steps(session_id):
+    """Записывает steps в config.json, сохраняя канонический порядок."""
+    session = Session.query.get_or_404(session_id)
+
+    data = request.get_json() or {}
+    steps = data.get("steps")
+
+    if not isinstance(steps, list):
+        return jsonify({"error": "steps должен быть списком"}), 400
+
+    # Оставляем только известные шаги и в каноническом порядке
+    filtered = [s for s in MATCH_STEPS if s in steps]
+
+    pm = PresentationMatching.query.filter_by(session_id=session.id).first()
+    if pm is None or not pm.config_dir:
+        return jsonify({"error": "config_dir не найден"}), 404
+
+    config_path = os.path.join(pm.config_dir, "config.json")
+    if not os.path.exists(config_path):
+        return jsonify({"error": "config.json не найден"}), 404
+
+    with open(config_path, encoding="utf-8") as f:
+        cfg = json.load(f)
+
+    cfg["steps"] = filtered
+
+    with open(config_path, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
+
+    return jsonify({"ok": True, "steps": filtered})

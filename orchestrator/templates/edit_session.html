@@ -408,6 +408,19 @@
 
             <!-- ================= РЕЖИМ 2: результат ================= -->
             <div id="match-result-section" style="display:none;">
+                <!-- ================= Шаги (steps) ================= -->
+            <div id="match-steps-section" style="border:1px solid #e0e0e0;border-radius:6px;
+                        padding:12px;background:#fafafa;">
+                <div style="font-weight:600;margin-bottom:8px;">📌 Шаги обработки (steps)</div>
+                <div id="match-steps-list" style="display:flex;flex-direction:column;gap:3px;">
+                    <!-- чекбоксы заполняет JS -->
+                </div>
+                <div style="margin-top:10px;display:flex;gap:10px;align-items:center;">
+                    <button type="button" id="btn-match-steps-save" class="btn"
+                            style="background:#2e7d32;">💾 Сохранить шаги</button>
+                    <span id="match-steps-msg" style="font-size:12px;"></span>
+                </div>
+            </div>
                 <!-- Ожидание обработки -->
                 <div id="match-waiting" style="display:none;display:flex;flex-direction:column;gap:12px;">
                     <div style="color:#888;">Конфиг создан, ожидает обработки внешним сервисом.</div>
@@ -1044,6 +1057,8 @@ loadConcatJobs();
 var matchHasConfig = {{ 'true' if match_config_exists else 'false' }};
 var matchCutResult = {{ match_cut_result|tojson }};
 var matchPresentationName = {{ (match_presentation_name or '')|tojson }};
+var matchSteps = {{ match_steps|tojson }};
+var matchAllSteps = {{ match_all_steps|tojson }};
 
 // ======================================================================
 // 50/50: инициализация вкладки
@@ -1057,6 +1072,7 @@ function initMatchTab() {
         initSection.style.display = "none";
         resultSection.style.display = "block";
         updateMatchResultView();
+        renderMatchSteps();
     } else {
         initSection.style.display = "block";
         resultSection.style.display = "none";
@@ -1074,6 +1090,66 @@ function updateMatchResultView() {
         waiting.style.display = "flex";
         cutSection.style.display = "none";
     }
+}
+
+// ======================================================================
+// 50/50: шаги (steps)
+// ======================================================================
+function renderMatchSteps() {
+    var listEl = document.getElementById("match-steps-list");
+    if (!listEl) return;
+    var html = "";
+    matchAllSteps.forEach(function(step) {
+        var checked = matchSteps.indexOf(step) !== -1;
+        html += '<label style="display:flex;align-items:center;gap:8px;' +
+                'padding:3px 0;cursor:pointer;font-size:13px;border-bottom:1px solid #f0f0f0;">' +
+            '<input type="checkbox" class="match-step-check" value="' + escapeAttr(step) + '"' +
+                (checked ? ' checked' : '') + '>' +
+            '<span>' + escapeAttr(step) + '</span>' +
+            '</label>';
+    });
+    listEl.innerHTML = html;
+}
+
+function saveMatchSteps() {
+    var msgEl = document.getElementById("match-steps-msg");
+    var selected = [];
+    matchAllSteps.forEach(function(step) {
+        var cb = document.querySelector('.match-step-check[value="' + step + '"]');
+        if (cb && cb.checked) selected.push(step);
+    });
+
+    var btn = document.getElementById("btn-match-steps-save");
+    var orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "⏳ Сохраняю...";
+    msgEl.innerHTML = "";
+    msgEl.style.color = "#888";
+
+    fetch("/api/save-match-steps/" + sessionId, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ steps: selected })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        btn.disabled = false;
+        btn.textContent = orig;
+        if (data.error) {
+            msgEl.innerHTML = "❌ " + data.error;
+            msgEl.style.color = "#c62828";
+        } else {
+            matchSteps = data.steps;
+            msgEl.innerHTML = "✅ Сохранено";
+            msgEl.style.color = "#2e7d32";
+        }
+    })
+    .catch(function(err) {
+        btn.disabled = false;
+        btn.textContent = orig;
+        msgEl.innerHTML = "❌ Ошибка: " + err;
+        msgEl.style.color = "#c62828";
+    });
 }
 
 // ======================================================================
@@ -1336,6 +1412,9 @@ if (document.getElementById("match-init-section")) {
         document.getElementById("btn-match-create").disabled = false;
     }
 }
+
+var btnMatchStepsSave = document.getElementById("btn-match-steps-save");
+if (btnMatchStepsSave) btnMatchStepsSave.addEventListener("click", saveMatchSteps);
 
 </script>
 
