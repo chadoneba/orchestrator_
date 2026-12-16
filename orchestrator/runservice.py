@@ -2,7 +2,7 @@ import os
 import requests
 from flask import Blueprint, render_template, jsonify, request, current_app
 
-from models import Session
+from models import Session, PresentationMatching
 from api_helpers import _records_folder, _ready_folder, build_join_remux_payload
 from config import ConfigKey
 
@@ -179,30 +179,41 @@ def api_send_join(session_id):
         return jsonify({"error": err}), 502
     return jsonify(data)
 
-
 @run_bp.route("/api/open-match-editor/<int:session_id>", methods=["POST"])
 def api_open_match_editor(session_id):
-    """Запускает внешний сервис анализа/распознавания, возвращает ссылку."""
     session = Session.query.get_or_404(session_id)
+    pm = PresentationMatching.query.filter_by(session_id=session.id).first()
+    config_dir = pm.config_dir if pm else None
+    
+    if not config_dir: 
+        return jsonify({"error": "config.json не найден"}), 404
+        
+    config_path = os.path.join(config_dir, "config.json")
+    
+    if not os.path.exists(config_path):
+        return jsonify({"error": "config.json не найден"}), 404
+    run_service_url = current_app.config[ConfigKey.MATCH_SERVICE_URL]
+    return jsonify({"url":"/".join([run_service_url,"load",str(session_id)])})
+    
 
-    source_dir = _ready_folder(session)
-    config_path = os.path.join(source_dir, "config.json")
 
+@run_bp.route("/api/get_match/<int:session_id>", methods=["POST", "GET"])
+def api_match_editor_callback(session_id):
+    """Запускает внешний сервис анализа/распознавания, возвращает ссылку."""
+    pm = PresentationMatching.query.filter_by(session_id=session_id).first()
+    config_dir = pm.config_dir if pm else None
+    
+    if not config_dir: 
+        return jsonify({"error": "config.json не найден"}), 404
+        
+    config_path = os.path.join(config_dir, "config.json")
+    
     if not os.path.exists(config_path):
         return jsonify({"error": "config.json не найден"}), 404
 
-    # TODO: уточнить эндпоинт внешнего сервиса анализа
-    data, err = _call("POST", "/editor", json={"config_path": config_path})
-    if err:
-        return jsonify({"error": err}), 502
+    return jsonify({"path": config_path})
 
-    # TODO: уточнить, в каком поле сервис возвращает ссылку
-    url = data.get("url") or data.get("editor_url") or data.get("link")
-    if not url:
-        return jsonify({"error": "Сервис не вернул ссылку"}), 502
-
-    return jsonify({"url": ""})
-
+    
 @run_bp.route("/api/send-match/<int:session_id>", methods=["POST"])
 def api_send_match(session_id):
     session = Session.query.get_or_404(session_id)

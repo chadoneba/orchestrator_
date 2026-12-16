@@ -8,6 +8,7 @@ class ConfigKey(str, Enum):
     SECRET_KEY = "SECRET_KEY"
     LOGO_PATH = "LOGO_PATH"
     RUN_SERVICE_URL = "RUN_SERVICE_URL"
+    MATCH_SERVICE_URL = "MATCH_SERVICE_URL"
 
 
 def load_config():
