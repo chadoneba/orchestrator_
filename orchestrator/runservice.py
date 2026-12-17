@@ -224,3 +224,30 @@ def api_send_match(session_id):
     if err:
         return jsonify({"error": err}), 502
     return jsonify(data)
+
+
+@run_bp.route("/api/match_slides/<int:session_id>", methods=["POST"])
+def api_send_slide_match(session_id):
+    """Отправляет 50/50 в очередь как slide_match (config.json из PresentationMatching)."""
+    session = Session.query.get_or_404(session_id)
+
+    pm = PresentationMatching.query.filter_by(session_id=session_id).first()
+    if pm is None or not pm.config_dir:
+        return jsonify({"error": "Нет config.json (вкладка 50/50 не инициализирована)"}), 400
+
+    config_path = pm.config_dir
+    if not os.path.exists(config_path):
+        return jsonify({"error": "config.json не найден"}), 400
+
+    payload = {
+        "task_type": "slide_match",
+        "params": {
+            "config_path": config_path,
+        },
+    }
+
+    data, err = _call("POST", "/queue", json=payload)
+    if err:
+        return jsonify({"error": err}), 502
+    return jsonify(data)
+
