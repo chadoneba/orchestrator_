@@ -1292,14 +1292,41 @@ function moveMatchRow(index, dir) {
 }
 
 function applyFixResult() {
+    var applied = 0;
+    var lastCompare = null;
+
     matchFixResult.forEach(function(fix) {
         for (var i = 0; i < matchCutResult.length; i++) {
+            // фиксируем последнюю сравниваемую пару для диагностики
+            lastCompare = {
+                fixT: fix.t,
+                fixTType: typeof fix.t,
+                cutStart: matchCutResult[i].start,
+                cutStartType: typeof matchCutResult[i].start
+            };
             if (matchCutResult[i].start === fix.t) {
                 matchCutResult[i].slide = fix.slide;
+                applied++;
+                break; // нашли совпадение для этого fix — дальше не ищем
             }
         }
     });
+
     renderMatchTable();
+
+    if (applied > 0) {
+        alert("✅ Применено: " + applied + " из " + matchFixResult.length);
+        showMatchSubtab("sub-cut");
+    } else {
+        var detail = lastCompare
+            ? "Последняя пара:\n" +
+              "  fix.t     = " + JSON.stringify(lastCompare.fixT) +
+              " (" + lastCompare.fixTType + ")\n" +
+              "  cut.start = " + JSON.stringify(lastCompare.cutStart) +
+              " (" + lastCompare.cutStartType + ")"
+            : "fix_result пуст";
+        alert("❌ Ничего не нашлось.\n\n" + detail);
+    }
 }
 
 // Переключение под-вкладок (cut_result / fix_result)

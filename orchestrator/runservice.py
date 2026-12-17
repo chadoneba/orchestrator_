@@ -33,6 +33,30 @@ def _duration_to_seconds(value):
     return parts[0]
 
 
+def build_logo_hstask_payload(session):
+    
+    config_path = os.path.join(_ready_folder(session), f"{session.external_id}.mp4")
+
+    logo_path = current_app.config[ConfigKey.LOGO_PATH]
+
+    pm = PresentationMatching.query.filter_by(session_id=session.id).first()
+    if pm is None or not pm.config_dir:
+        return None
+
+    config_path = os.path.join(pm.config_dir, "config.json")
+    if not os.path.exists(config_path):
+        return None
+
+    return {
+        "task_type": "slide_match_render",
+        "params": {
+            "logo_path": logo_path,
+            "config_path": config_path,
+        },
+    }
+
+
+
 def build_logo_payload(session):
     """Сессия -> тело POST /queue (QueueCreate + task_uid). None, если нет клипов."""
     clips = [c for c in session.clips if c.file_path]
@@ -217,9 +241,10 @@ def api_match_editor_callback(session_id):
 @run_bp.route("/api/send-match/<int:session_id>", methods=["POST"])
 def api_send_match(session_id):
     session = Session.query.get_or_404(session_id)
-    payload = build_logo_payload(session)
+    payload = build_logo_hstask_payload(session)
+
     if payload is None:
-        return jsonify({"error": "Нет клипов с file_path"}), 400
+        return jsonify({"Нет конфига"}), 400
     data, err = _call("POST", "/queue", json=payload)
     if err:
         return jsonify({"error": err}), 502
@@ -231,7 +256,7 @@ def api_send_slide_match(session_id):
     """Отправляет 50/50 в очередь как slide_match (config.json из PresentationMatching)."""
     session = Session.query.get_or_404(session_id)
 
-    pm = PresentationMatching.query.filter_by(session_id=session_id).first()
+    pm = PresentationMatching.query.filter_by(session_id=session.id).first()
     if pm is None or not pm.config_dir:
         return jsonify({"error": "Нет config.json (вкладка 50/50 не инициализирована)"}), 400
 
@@ -250,4 +275,6 @@ def api_send_slide_match(session_id):
     if err:
         return jsonify({"error": err}), 502
     return jsonify(data)
+
+
 
