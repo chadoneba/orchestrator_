@@ -424,42 +424,85 @@
                 <!-- Ожидание обработки -->
                 <div id="match-waiting" style="display:none;display:flex;flex-direction:column;gap:12px;">
                     <div style="color:#888;">Конфиг создан, ожидает обработки внешним сервисом.</div>
-                    <div>
-                        <button type="button" id="btn-match-editor" class="btn"
-                                style="background:#00695c;">🔍 Открыть в редакторе</button>
-                    </div>
-                   
-                         <button type="button" id="btn-send-match" class="btn"
-                            style="background:#00695c;">
-                                📤 Отправить 50/50 во внешнюю очередь
-                            </button>
                 </div>
 
-                <!-- Таблица cut_result -->
+                <!-- Кнопки редактора и внешней очереди (всегда видны) -->
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                    <button type="button" id="btn-match-editor" class="btn"
+                            style="background:#00695c;">🔍 Открыть в редакторе</button>
+                    <button type="button" id="btn-send-match" class="btn"
+                            style="background:#00695c;">
+                        📤 Отправить 50/50 во внешнюю очередь
+                    </button>
+                </div>
+
+                <!-- Таблица cut_result + fix_result -->
                 <div id="match-cut-section" style="display:none;">
-                    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
-                        <span style="font-weight:600;">📋 Слайды (cut_result)</span>
-                        <button type="button" id="btn-match-add-row" class="btn"
-                                style="background:#555;font-size:11px;padding:4px 10px;">+ Добавить строку</button>
+
+                    <!-- Под-вкладки -->
+                    <div style="display:flex;gap:4px;margin-bottom:12px;border-bottom:2px solid #e0e0e0;">
+                        <button type="button" class="match-subtab-btn active" data-subtab="sub-cut">📋 Слайды (cut_result)</button>
+                        {% if match_fix_result %}
+                        <button type="button" class="match-subtab-btn" data-subtab="sub-fix">🔧 Fix result</button>
+                        {% endif %}
                     </div>
-                    <div style="overflow-x:auto;">
-                        <table style="width:100%;border-collapse:collapse;font-size:12px;">
-                            <thead>
-                                <tr style="background:#f5f5f5;text-align:left;">
-                                    <th style="padding:6px;">Start</th>
-                                    <th style="padding:6px;">Slide</th>
-                                    <th style="padding:6px;">Confidence</th>
-                                    <th style="padding:6px;">Source</th>
-                                    <th style="padding:6px;">End</th>
-                                    <th style="padding:6px;">Small</th>
-                                    <th style="padding:6px;"></th>
-                                </tr>
-                            </thead>
-                            <tbody id="match-cut-tbody">
-                                <!-- Заполняется JS -->
-                            </tbody>
-                        </table>
+
+                    <!-- Панель cut_result -->
+                    <div class="match-subtab-panel active" id="sub-cut">
+                        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                            <span style="font-weight:600;">📋 Слайды (cut_result)</span>
+                            <button type="button" id="btn-match-add-row" class="btn"
+                                    style="background:#555;font-size:11px;padding:4px 10px;">+ Добавить строку</button>
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                                <thead>
+                                    <tr style="background:#f5f5f5;text-align:left;">
+                                        <th style="padding:6px;">Start</th>
+                                        <th style="padding:6px;">Slide</th>
+                                        <th style="padding:6px;">Confidence</th>
+                                        <th style="padding:6px;">Source</th>
+                                        <th style="padding:6px;">End</th>
+                                        <th style="padding:6px;">Small</th>
+                                        <th style="padding:6px;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="match-cut-tbody">
+                                    <!-- Заполняется JS -->
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
+
+                    {% if match_fix_result %}
+                    <!-- Панель fix_result -->
+                    <div class="match-subtab-panel" id="sub-fix">
+                        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                            <span style="font-weight:600;">🔧 Fix result</span>
+                            <button type="button" id="btn-match-apply-fix" class="btn"
+                                    style="background:#00695c;font-size:11px;padding:4px 10px;">Применить результаты</button>
+                        </div>
+                        <div style="overflow-x:auto;">
+                            <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                                <thead>
+                                    <tr style="background:#f5f5f5;text-align:left;">
+                                        <th style="padding:6px;">T</th>
+                                        <th style="padding:6px;">Slide</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in match_fix_result %}
+                                    <tr>
+                                        <td style="padding:4px;">{{ row.t }}</td>
+                                        <td style="padding:4px;">{{ row.slide }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    {% endif %}
+
                 </div>
 
                 <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
@@ -547,6 +590,27 @@
     .tab-panel.active {
         display: block;
     }
+
+    .match-subtab-btn {
+        padding: 8px 14px;
+        border: 1px solid #e0e0e0;
+        border-bottom: none;
+        background: #fafafa;
+        color: #555;
+        cursor: pointer;
+        font-size: 13px;
+        border-radius: 6px 6px 0 0;
+        margin-bottom: -2px;
+    }
+    .match-subtab-btn:hover { background: #f0f0f0; }
+    .match-subtab-btn.active {
+        background: #fff;
+        color: #00695c;
+        font-weight: 600;
+        border-bottom: 2px solid #fff;
+    }
+    .match-subtab-panel { display: none; }
+    .match-subtab-panel.active { display: block; }
 </style>
 
 <script>
@@ -1061,6 +1125,7 @@ loadConcatJobs();
 // ======================================================================
 var matchHasConfig = {{ 'true' if match_config_exists else 'false' }};
 var matchCutResult = {{ match_cut_result|tojson }};
+var matchFixResult = {{ match_fix_result|tojson }};
 var matchPresentationName = {{ (match_presentation_name or '')|tojson }};
 var matchSteps = {{ match_steps|tojson }};
 var matchAllSteps = {{ match_all_steps|tojson }};
@@ -1182,9 +1247,15 @@ function renderMatchTable() {
             '<td style="padding:4px;">' + (row.source || '') + '</td>' +
             '<td style="padding:4px;">' + (row.end || '') + '</td>' +
             '<td style="padding:4px;">' + (row.small ? 'да' : '') + '</td>' +
-            '<td style="padding:4px;"><button type="button" class="btn-match-remove" ' +
-                'data-index="' + i + '" style="background:transparent;color:#c62828;border:none;' +
-                'font-size:16px;cursor:pointer;">✕</button></td>' +
+            '<td style="padding:4px;white-space:nowrap;">' +
+                '<button type="button" class="btn-match-up" data-index="' + i + '" ' +
+                    'style="background:transparent;color:#555;border:none;font-size:14px;cursor:pointer;" title="Вверх">▲</button>' +
+                '<button type="button" class="btn-match-down" data-index="' + i + '" ' +
+                    'style="background:transparent;color:#555;border:none;font-size:14px;cursor:pointer;" title="Вниз">▼</button>' +
+                '<button type="button" class="btn-match-remove" ' +
+                    'data-index="' + i + '" style="background:transparent;color:#c62828;border:none;' +
+                    'font-size:16px;cursor:pointer;" title="Удалить">✕</button>' +
+            '</td>' +
             '</tr>';
     });
     tbody.innerHTML = html;
@@ -1198,6 +1269,12 @@ function bindMatchTable() {
     document.querySelectorAll(".match-slide").forEach(function(el) {
         el.onchange = function() { matchCutResult[+el.dataset.index].slide = el.value; };
     });
+    document.querySelectorAll(".btn-match-up").forEach(function(el) {
+        el.onclick = function() { moveMatchRow(+el.dataset.index, -1); };
+    });
+    document.querySelectorAll(".btn-match-down").forEach(function(el) {
+        el.onclick = function() { moveMatchRow(+el.dataset.index, 1); };
+    });
     document.querySelectorAll(".btn-match-remove").forEach(function(el) {
         el.onclick = function() {
             matchCutResult.splice(+el.dataset.index, 1);
@@ -1205,6 +1282,46 @@ function bindMatchTable() {
         };
     });
 }
+
+function moveMatchRow(index, dir) {
+    var newIndex = index + dir;
+    if (newIndex < 0 || newIndex >= matchCutResult.length) return;
+    var tmp = matchCutResult[index];
+    matchCutResult[index] = matchCutResult[newIndex];
+    matchCutResult[newIndex] = tmp;
+    renderMatchTable();
+}
+
+function applyFixResult() {
+    matchFixResult.forEach(function(fix) {
+        for (var i = 0; i < matchCutResult.length; i++) {
+            if (matchCutResult[i].start === fix.t) {
+                matchCutResult[i].slide = fix.slide;
+            }
+        }
+    });
+    renderMatchTable();
+}
+
+// Переключение под-вкладок (cut_result / fix_result)
+function showMatchSubtab(subtabId) {
+    document.querySelectorAll(".match-subtab-panel").forEach(function(p) {
+        p.classList.remove("active");
+    });
+    document.querySelectorAll(".match-subtab-btn").forEach(function(b) {
+        b.classList.remove("active");
+    });
+    var panel = document.getElementById(subtabId);
+    if (panel) panel.classList.add("active");
+    var btn = document.querySelector('.match-subtab-btn[data-subtab="' + subtabId + '"]');
+    if (btn) btn.classList.add("active");
+}
+
+document.querySelectorAll(".match-subtab-btn").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+        showMatchSubtab(this.dataset.subtab);
+    });
+});
 
 // ======================================================================
 // 50/50: выбор презентации + создание конфига
@@ -1402,6 +1519,9 @@ if (btnMatchAddRow) btnMatchAddRow.addEventListener("click", function() {
     renderMatchTable();
     updateMatchResultView();
 });
+
+var btnMatchApplyFix = document.getElementById("btn-match-apply-fix");
+if (btnMatchApplyFix) btnMatchApplyFix.addEventListener("click", applyFixResult);
 
 var btnMatchSave = document.getElementById("btn-match-save");
 if (btnMatchSave) btnMatchSave.addEventListener("click", saveMatchResult);

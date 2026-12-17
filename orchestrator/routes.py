@@ -443,6 +443,7 @@ def edit_session(session_id):
     match_config_exists = False
     match_cut_result = []
     match_steps = []
+    match_fix_result = []
     if match_clip is not None and pm is not None and pm.config_dir:
         config_path = os.path.join(pm.config_dir, "config.json")
         match_config_exists = os.path.exists(config_path)
@@ -451,6 +452,11 @@ def edit_session(session_id):
                 _cfg = json.load(_f)
             match_cut_result = _cfg.get("cut_result", [])
             match_steps = _cfg.get("steps", [])
+            match_fix_result = [
+                        {"t": item.get("t", ""), "slide": item.get("slide", "")}
+                        for item in _cfg.get("fix_result", [])
+                        if isinstance(item, dict)
+                    ]
 
     return render_template(
         "edit_session.html",
@@ -470,6 +476,7 @@ def edit_session(session_id):
         match_cut_result=match_cut_result,
         match_steps=match_steps,
         match_all_steps=MATCH_STEPS,
+        match_fix_result=match_fix_result,
     )
 
 @bp.route("/commands")
