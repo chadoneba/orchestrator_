@@ -592,6 +592,7 @@ def match_video_init(session_id):
         return jsonify({"error": "Папка presentations не найдена"}), 400
 
     config_path = os.path.join(config_dir, "config.json")
+    cfg["tmp_dir"] = config_dir
 
     # Сохраняем в модель (создаём запись, если нет)
     pm = PresentationMatching.query.filter_by(session_id=session.id).first()

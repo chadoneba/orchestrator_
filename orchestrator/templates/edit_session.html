@@ -438,6 +438,14 @@
 
                 <!-- Таблица cut_result + fix_result -->
                 <div id="match-cut-section" style="display:none;">
+                    <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                    <button type="button" id="btn-match-save" class="btn"
+                            style="background:#2e7d32;">💾 Сохранить</button>
+                    <button type="button" id="btn-match-clear" class="btn"
+                            style="background:#c62828;">🗑 Очистить</button>
+                    <button type="button" id="btn-match-send" class="btn"
+                            style="background:#1565c0;">📤 Отправить в очередь</button>
+                </div>
 
                     <!-- Под-вкладки -->
                     <div style="display:flex;gap:4px;margin-bottom:12px;border-bottom:2px solid #e0e0e0;">
@@ -503,15 +511,6 @@
                     </div>
                     {% endif %}
 
-                </div>
-
-                <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-                    <button type="button" id="btn-match-save" class="btn"
-                            style="background:#2e7d32;">💾 Сохранить</button>
-                    <button type="button" id="btn-match-clear" class="btn"
-                            style="background:#c62828;">🗑 Очистить</button>
-                    <button type="button" id="btn-match-send" class="btn"
-                            style="background:#1565c0;">📤 Отправить в очередь</button>
                 </div>
                 <div id="match-result-msg" style="font-size:12px;margin-top:8px;"></div>
             </div>
