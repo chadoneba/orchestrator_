@@ -235,7 +235,7 @@ def api_send_slide_match(session_id):
     if pm is None or not pm.config_dir:
         return jsonify({"error": "Нет config.json (вкладка 50/50 не инициализирована)"}), 400
 
-    config_path = pm.config_dir
+    config_path = os.path.join(pm.config_dir, "config.json")
     if not os.path.exists(config_path):
         return jsonify({"error": "config.json не найден"}), 400
 
