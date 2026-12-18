@@ -14,6 +14,7 @@ bp = Blueprint("main", __name__)
 
 MATCH_STEPS = [
     "init",
+    "freeze_detection_analyze",
     "freeze_detection",
     "natural_frames",
     "extract_frames",
