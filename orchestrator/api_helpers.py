@@ -4,7 +4,7 @@ import requests
 from datetime import datetime, time as dt_time
 from parsers import MathNetParser, parse_rooms, parse_time_start
 from flask import current_app
-from models import db, Session, Course, SessionUpdated, Room
+from models import db, Session, Course, SessionUpdated, Room, SessionPhoto
 from config import ConfigKey
 import json as json_module
 # --- Хелперы ---
@@ -229,6 +229,15 @@ def _check_course_updates(course: Course) -> dict:
                 course_id=course.id,
             )
             db.session.add(session)
+            db.session.flush()  # ← получить session.id для SessionPhoto
+
+            photo = SessionPhoto(
+                session_id=session.id,
+                has_photo=bool(rec.get("has_photo", False)),
+                has_large_photo=False,
+            )
+            db.session.add(photo)
+
             new_count += 1
             log.append(f"➕ Новая: {ext_id} — {rec.get('title', '?')[:60]}")
 
@@ -326,6 +335,20 @@ def _check_course_updates(course: Course) -> dict:
             s.rooms.append(room)
             backfilled_rooms += 1
             log.append(f"🚪 backfill room: {ext_id} → {rname}")
+
+        # has_photo
+        photo = SessionPhoto.query.filter_by(session_id=s.id).first()
+        parsed_has_photo = bool(rec.get("has_photo", False))
+        if photo is None:
+            photo = SessionPhoto(
+                session_id=s.id,
+                has_photo=parsed_has_photo,
+                has_large_photo=False,
+            )
+            db.session.add(photo)
+        elif photo.has_photo != parsed_has_photo:
+            photo.has_photo = parsed_has_photo
+            log.append(f"📷 photo: {ext_id} → {parsed_has_photo}")
 
     db.session.commit()
 

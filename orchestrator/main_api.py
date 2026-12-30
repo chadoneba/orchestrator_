@@ -3,7 +3,7 @@ import requests
 from datetime import datetime
 from flask import Blueprint, render_template, jsonify, request, current_app
 from parsers import MathNetParser, parse_rooms, parse_time_start
-from models import db, Session, ConcatJob, Command, Course, Room
+from models import db, Session, ConcatJob, Command, Course, Room, SessionPhoto
 from api_helpers import (normalize_path,
                         _full_source_path,
                         _full_output_path,
@@ -462,6 +462,20 @@ def api_backfill_sessions():
 
             if not rec:
                 continue
+
+            # --- has_photo ---
+            photo = SessionPhoto.query.filter_by(session_id=session.id).first()
+            parsed_has_photo = bool(rec.get("has_photo", False))
+            if photo is None:
+                photo = SessionPhoto(
+                    session_id=session.id,
+                    has_photo=parsed_has_photo,
+                    has_large_photo=False,
+                )
+                db.session.add(photo)
+            elif photo.has_photo != parsed_has_photo:
+                photo.has_photo = parsed_has_photo
+                changed.append(f"has_photo={parsed_has_photo}")
 
             changed = []
 

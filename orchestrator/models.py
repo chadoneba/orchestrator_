@@ -254,4 +254,27 @@ class PresentationMatching(db.Model):
 
     def __repr__(self):
         return f"<PresentationMatching session={self.session_id}>"
-    
+
+class SessionPhoto(db.Model):
+    """Признаки фотографий сессии (связь один-к-одному с Session)."""
+    __tablename__ = "session_photos"
+
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+
+    session_id = db.Column(
+        db.Integer, db.ForeignKey("sessions.id"), nullable=False, unique=True
+    )
+
+    has_photo = db.Column(db.Boolean, default=False, nullable=False)
+    has_large_photo = db.Column(db.Boolean, default=False, nullable=False)
+
+    # Односторонняя связь — Session не меняем
+    session = db.relationship(
+        "Session", foreign_keys=[session_id], uselist=False
+    )
+
+    def __repr__(self):
+        return (
+            f"<SessionPhoto session={self.session_id} "
+            f"photo={self.has_photo} large={self.has_large_photo}>"
+        )

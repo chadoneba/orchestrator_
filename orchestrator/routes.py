@@ -1,6 +1,7 @@
 import json as json_module
+from sqlalchemy import exists, and_
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, current_app
-from models import db, Session, Course, Clip, ConcatJob, Command, SessionUpdated, Room, Performer, PresentationMatching
+from models import db, Session, Course, Clip, ConcatJob, Command, SessionUpdated, Room, Performer, PresentationMatching, SessionPhoto
 from datetime import datetime, date, time as dt_time
 import os
 import json
@@ -41,6 +42,7 @@ def dashboard():
     type_filter = request.args.get("course_type", "").strip()
     status_filter = request.args.get("status", "").strip()
     performer_filter = request.args.get("performer_id", "").strip()
+    photo_filter = request.args.get("photo", "").strip()
 
     query = Session.query
 
@@ -66,6 +68,25 @@ def dashboard():
         query = query.filter(Session.performer_id.is_(None))
     elif performer_filter:
         query = query.filter(Session.performer_id == int(performer_filter))
+
+    if photo_filter == "yes":
+        query = query.filter(
+            exists().where(
+                and_(
+                    SessionPhoto.session_id == Session.id,
+                    SessionPhoto.has_photo.is_(True),
+                )
+            )
+        )
+    elif photo_filter == "no":
+        query = query.filter(
+            ~exists().where(
+                and_(
+                    SessionPhoto.session_id == Session.id,
+                    SessionPhoto.has_photo.is_(True),
+                )
+            )
+        )
         
 
     sessions = query.order_by( Session.date.asc(),Session.course_id,).all()
@@ -96,6 +117,7 @@ def dashboard():
         courses=courses,
         course_types=course_types,
         valid_statuses=valid_statuses,
+        photo_filter=photo_filter,
     )
 
 # ------------------------------------------------------------------

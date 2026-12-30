@@ -55,8 +55,10 @@ class MathNetParser:
             cols = tr.get_text(separator="|", strip=True).split("|")
             number = tr.get("id")[4:]     # "51397" — везде он
 
+            has_photo = tr.find("img") is not None
+
             try:
-                rec = self._parse_row(cols, number, number in done_numbers)
+                rec = self._parse_row(cols, number, number in done_numbers, has_photo)
                 if rec is None:
                     continue
                 parsed.append(rec)
@@ -65,7 +67,9 @@ class MathNetParser:
 
         return parsed
 
-    def _parse_row(self, cols: list[str], number: str, is_done: bool) -> Optional[dict]:
+    def _parse_row(
+        self, cols: list[str], number: str, is_done: bool, has_photo: bool
+    ) -> Optional[dict]:
         day_str, month_ru, year_str, _ = cols[-3].split(" ")
         dt = datetime(int(year_str), self.MONTHS_RU[month_ru], int(day_str))
 
@@ -85,15 +89,16 @@ class MathNetParser:
             "time_range":  cols[-2],
             "room":        cols[-1],
             "status":      status,
+            "has_photo":   has_photo,
         }
 
-    def _try_get_title_list(self, data:str) -> tuple[str,str]:
+    def _try_get_title_list(self, data: str) -> tuple[str, str]:
         RE_AUTHOR = r"[A-ZА-Я][a-z]?\.\s*(?:[A-ZА-Я][a-z]?\.\s*)?[A-Za-zА-Яа-яё]+"
-        author_match = re.search(RE_AUTHOR,data)
-        if author_match == None:
-            return (data,"")
+        author_match = re.search(RE_AUTHOR, data)
+        if author_match is None:
+            return (data, "")
         else:
-            return (data[:author_match.start()-1],data[author_match.start():])
+            return (data[:author_match.start() - 1], data[author_match.start():])
 
 
 # ================================================================
